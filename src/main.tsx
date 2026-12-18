@@ -351,11 +351,9 @@ function App() {
         <strong>El árbol de {t.name}</strong>
         {!shared ? (
           <>
-            <span className="status">
-              {!db && status === "Cambios guardados"
-                ? "Guardado en este navegador"
-                : status}
-            </span>
+            {(db || status !== "Cambios guardados") && (
+              <span className="status">{status}</span>
+            )}
             {status.startsWith("Error") && (
               <button onClick={() => update(t)}>Reintentar</button>
             )}
