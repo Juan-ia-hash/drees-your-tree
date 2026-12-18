@@ -1,0 +1,3 @@
+project_id = "dress-your-tree"
+[functions.texture]
+verify_jwt = false
