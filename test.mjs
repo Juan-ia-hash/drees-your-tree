@@ -12,6 +12,9 @@ create table storage.objects(bucket_id text,name text);` +
 await db.exec(
   readFileSync("supabase/migrations/202612180002_room.sql", "utf8"),
 );
+await db.exec(
+  readFileSync("supabase/migrations/202612180003_rename.sql", "utf8"),
+);
 const role = (uid) =>
   db.exec(
     "reset role;set app.uid='" +
@@ -27,6 +30,12 @@ const a = crypto.randomUUID(),
   gid = crypto.randomUUID();
 await role(a);
 const { id, key } = await call("create", { name: "Ana" });
+assert.equal(
+  (await db.query("select rename_tree($1) as name", ["Ana nueva"])).rows[0]
+    .name,
+  "Ana nueva",
+);
+await assert.rejects(db.query("select rename_tree($1)", [key]));
 await call("save", {
   scene: {
     tree: { model: 2 },

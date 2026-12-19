@@ -37,10 +37,12 @@ export async function api(op: string, p: Record<string, unknown> = {}) {
   if (!db) {
     const local = await get("tree");
     if (op === "mine") return local;
-    if (op === "create" || op === "save") {
+    if (op === "create" || op === "save" || op === "rename") {
       const t =
         op === "create"
           ? { name: p.name, id: "demo", scene: {}, originals: {}, gifts: [] }
+          : op === "rename"
+            ? { ...local, name: p.name }
           : { ...local, ...p };
       await set("tree", t);
       return t;
@@ -54,6 +56,11 @@ export async function api(op: string, p: Record<string, unknown> = {}) {
   ) {
     const { error } = await db.auth.signInAnonymously();
     if (error) throw error;
+  }
+  if (op === "rename") {
+    const { data, error } = await db.rpc("rename_tree", { p_name: p.name });
+    if (error) throw error;
+    return data;
   }
   const { data, error } = await db.rpc("christmas", { op, p });
   if (error || data?.error) throw Error(data?.error || error?.message);

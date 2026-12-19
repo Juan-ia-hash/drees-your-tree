@@ -24,6 +24,11 @@ import { Intro, Snow } from "./Intro";
 const path = location.pathname,
   visit = path.startsWith("/tree/"),
   recover = path === "/recover";
+const normalizedKey = (value: string) =>
+  value.toUpperCase().replace(/[-\s]/g, "");
+const looksLikeRecoveryKey = (value: string) =>
+  /^[A-F0-9]{36}$/.test(normalizedKey(value)) ||
+  /^(?:[A-F0-9]{4}-){6,8}[A-F0-9]{0,4}$/i.test(value);
 const demo = {
   name: "",
   id: "",
@@ -134,7 +139,8 @@ function App() {
     [loading, load] = useState(true),
     [error, fail] = useState(""),
     [busy, wait] = useState(false),
-    [name, type] = useState("");
+    [name, type] = useState(""),
+    [newName, rename] = useState("");
   const [part, select] = useState("tree"),
     [modal, popup] = useState(""),
     [preview, see] = useState(false),
@@ -279,11 +285,14 @@ function App() {
                   if (busy || !name.trim()) return;
                   wait(true);
                   try {
+                    const recovering = recover || looksLikeRecoveryKey(name);
+                    if (!recovering && name.trim().length > 40)
+                      throw Error("El nombre debe tener como máximo 40 caracteres.");
                     enter(
                       await api(
-                        recover ? "recover" : "create",
-                        recover
-                          ? { key: name.toUpperCase().replace(/[-\s]/g, "") }
+                        recovering ? "recover" : "create",
+                        recovering
+                          ? { key: normalizedKey(name) }
                           : { name: name.trim() },
                       ),
                     );
@@ -298,7 +307,7 @@ function App() {
                   {recover ? "Clave privada" : "¿Cómo te llamas?"}
                   <input
                     required
-                    maxLength={40}
+                    maxLength={64}
                     placeholder={recover ? "XXXX-XXXX-…" : "Tu nombre o apodo"}
                     value={name}
                     onChange={(e) => type(e.target.value)}
@@ -375,7 +384,9 @@ function App() {
       </div>
       <header>
         {logo}
-        <strong>El árbol de {t.name}</strong>
+        <strong>
+          El árbol de {looksLikeRecoveryKey(t.name) ? "un amigo" : t.name}
+        </strong>
         {!shared ? (
           <>
             {(db || status !== "Cambios guardados") && (
@@ -400,7 +411,10 @@ function App() {
             </button>
             <button
               aria-label="Configuración"
-              onClick={() => popup("settings")}
+              onClick={() => {
+                rename(looksLikeRecoveryKey(t.name) ? "" : t.name);
+                popup("settings");
+              }}
             >
               <Settings />
             </button>
@@ -502,6 +516,35 @@ function App() {
             {modal === "settings" && (
               <>
                 <h2>Configuración</h2>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const value = newName.trim();
+                    if (!value || looksLikeRecoveryKey(value)) {
+                      alert("Escribe un nombre, no una clave privada.");
+                      return;
+                    }
+                    try {
+                      await api("rename", { name: value });
+                      setTree((previous) =>
+                        previous ? { ...previous, name: value } : previous,
+                      );
+                      popup("");
+                    } catch (e) {
+                      alert(String(e));
+                    }
+                  }}
+                >
+                  <label htmlFor="tree-name">Nombre de tu árbol</label>
+                  <input
+                    id="tree-name"
+                    required
+                    maxLength={40}
+                    value={newName}
+                    onChange={(e) => rename(e.target.value)}
+                  />
+                  <button className="primary">Guardar nombre</button>
+                </form>
                 <a href="/estilos">Estilos de entrada</a>
                 <button
                   disabled={!db}
