@@ -137,11 +137,13 @@ export function ImageCropModal({
                 zoom={zoom}
                 cropShape={round ? "round" : "rect"}
                 aspect={
-                  ["bg", "wall"].includes(part)
-                    ? 800 / 420
-                    : part === "floor"
-                      ? 2
-                      : 1
+                  part.startsWith("poster")
+                    ? 3 / 4
+                    : ["bg", "wall"].includes(part)
+                      ? 800 / 420
+                      : part === "floor"
+                        ? 2
+                        : 1
                 }
                 onCropChange={move}
                 onZoomChange={scale}

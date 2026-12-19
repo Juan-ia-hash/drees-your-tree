@@ -9,6 +9,9 @@ create schema storage;create table storage.buckets(id text,name text,public bool
 create table storage.objects(bucket_id text,name text);` +
     readFileSync("supabase/migrations/202612180001_tree.sql", "utf8"),
 );
+await db.exec(
+  readFileSync("supabase/migrations/202612180002_room.sql", "utf8"),
+);
 const role = (uid) =>
   db.exec(
     "reset role;set app.uid='" +
@@ -24,7 +27,14 @@ const a = crypto.randomUUID(),
   gid = crypto.randomUUID();
 await role(a);
 const { id, key } = await call("create", { name: "Ana" });
-await call("save", { scene: { tree: { model: 2 } }, originals: { secret: 1 } });
+await call("save", {
+  scene: {
+    tree: { model: 2 },
+    poster1: { img: crypto.randomUUID() + ".jpg" },
+    r13: { blink: true },
+  },
+  originals: { secret: 1 },
+});
 await db.exec(
   "reset role;update winter.trees set unlock_at=now()+interval '1 day'",
 );
@@ -79,7 +89,10 @@ if (process.argv.includes("--browser")) {
     server: { host: "127.0.0.1", port: 5197, strictPort: true },
   });
   await server.listen();
-  const browser = await chromium.launch({ channel: "msedge" });
+  const browser = await chromium.launch({
+    channel: "msedge",
+    args: ["--enable-unsafe-swiftshader"],
+  });
   try {
     const page = await browser.newPage({
       viewport: { width: 390, height: 844 },
@@ -121,15 +134,15 @@ if (process.argv.includes("--browser")) {
     await editor.getByText("Mis regalos (0)").waitFor({ timeout: 6000 });
     const fresh = await call("mine");
     await page.goto("http://127.0.0.1:5197/tree/" + fresh.id);
-    await page.getByText("Dejar un regalo").tap();
+    await page.getByText("Dejar mi regalo").tap();
     await page.getByText("Lunares").tap();
     await page.locator("textarea").fill("¡Feliz Navidad!");
     await page.getByText("Colocar regalo bajo el árbol").tap();
     await page.getByText("¡Regalo colocado!").waitFor();
     await page.getByText("1 regalo recibido").waitFor();
-    assert.equal(await page.locator("[data-gift]").count(), 1);
+    assert.equal(await page.locator("canvas[data-gifts='1']").count(), 1);
     await editor.getByText("Mis regalos (1)").waitFor({ timeout: 12000 });
-    assert.equal(await editor.locator("[data-gift]").count(), 1);
+    assert.equal(await editor.locator("canvas[data-gifts='1']").count(), 1);
     console.log("Visitante OK");
   } finally {
     await browser.close();

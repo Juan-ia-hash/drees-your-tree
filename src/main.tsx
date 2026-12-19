@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { lazy, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowRight,
@@ -146,11 +146,38 @@ function App() {
   const queue = useRef(Promise.resolve()),
     saved = useRef(demo),
     revision = useRef(0);
+  const [three, view] = useState(true);
   const shared = visit || preview;
   const fetchTree = () =>
     visit ? api("visit", { id: path.split("/")[2] }) : api("mine");
   function enter(t: Tree) {
     if (!visit) history.replaceState(null, "", "/editor");
+    if (!db && !visit && !localStorage.getItem("villa-imported")) {
+      const legacy = JSON.parse(localStorage.getItem("villa-3d-v1") || "{}");
+      const labels = [
+        "Pared 1",
+        "Pared 2",
+        "Pared 3",
+        "Pared 4",
+        "Tapete",
+        "Suelo",
+        "Sofá",
+        "Bolas",
+        "Estrella",
+        "showSofá",
+        "showLámpara",
+        "showBiblioteca",
+        "showEscritorio",
+        "showBanco",
+      ];
+      labels.forEach((k, i) => {
+        if (legacy[k] && !t.scene["r" + i])
+          t.scene["r" + i] =
+            i < 9 ? { color: legacy[k] } : { blink: legacy[k] === "off" };
+      });
+      if (Object.keys(legacy).length) update(t);
+      localStorage.setItem("villa-imported", "1");
+    }
     const clean = { ...t, key: undefined };
     saved.current = clean;
     setTree(clean);
@@ -365,7 +392,7 @@ function App() {
             </button>
             <button
               className="primary"
-              disabled={!db || status !== "Cambios guardados"}
+              disabled={status !== "Cambios guardados"}
               onClick={() => popup("share")}
             >
               <Share2 />
@@ -384,8 +411,8 @@ function App() {
           )
         )}
       </header>
-      <main className={shared ? "public" : "editor"}>
-        {!shared && (
+      <main className={three ? "world" : shared ? "public" : "editor"}>
+        {!shared && !three && (
           <nav>
             {categories.map(([k, n, I]) => (
               <button
@@ -399,13 +426,22 @@ function App() {
             ))}
           </nav>
         )}
-        <div className="stage">
-          <Scene
+        {three ? (
+          <Room
             tree={t}
-            select={shared ? undefined : select}
+            update={shared ? undefined : update}
             open={shared ? undefined : open}
+            fallback={() => view(false)}
           />
-        </div>
+        ) : (
+          <div className="stage">
+            <Scene
+              tree={t}
+              select={shared ? undefined : select}
+              open={shared ? undefined : open}
+            />
+          </div>
+        )}
         {shared ? (
           <div>
             <p>
@@ -418,7 +454,7 @@ function App() {
               onClick={() => popup("design")}
             >
               <Gift />
-              Dejar un regalo
+              Dejar mi regalo
             </button>
             {t.gifts.length > 10 && (
               <details>
@@ -430,22 +466,24 @@ function App() {
             )}
           </div>
         ) : (
-          <aside>
-            <h2>{category[1]}</h2>
-            {part === "wall" &&
-              (t.scene.bg?.img || (t.scene.bg?.model || 0) > 1) && (
-                <p>Editar la pared restaura la habitación clásica.</p>
-              )}
-            <Panel
-              part={part}
-              id={t.id}
-              value={t.scene[part]}
-              old={t.originals[part]}
-              change={change}
-              select={select}
-            />
-            <p>Quien tenga el enlace verá las imágenes del escenario.</p>
-          </aside>
+          !three && (
+            <aside>
+              <h2>{category[1]}</h2>
+              {part === "wall" &&
+                (t.scene.bg?.img || (t.scene.bg?.model || 0) > 1) && (
+                  <p>Editar la pared restaura la habitación clásica.</p>
+                )}
+              <Panel
+                part={part}
+                id={t.id}
+                value={t.scene[part]}
+                old={t.originals[part]}
+                change={change}
+                select={select}
+              />
+              <p>Quien tenga el enlace verá las imágenes del escenario.</p>
+            </aside>
+          )
         )}
       </main>
       {modal && (
@@ -513,7 +551,16 @@ function App() {
                 </button>
               </>
             )}
-            {modal === "share" && (
+            {modal === "share" && !db && (
+              <>
+                <h2>Compartir mi árbol</h2>
+                <p>
+                  Tu árbol está guardado en este navegador. Para generar enlaces
+                  y recibir regalos, esta web necesita conexión con Supabase.
+                </p>
+              </>
+            )}
+            {modal === "share" && db && (
               <>
                 <h2>Compartir mi árbol</h2>
                 <p>Quien tenga el enlace verá tus imágenes.</p>
@@ -529,12 +576,15 @@ function App() {
                   </button>
                 )}
                 <a
+                  className="primary btn"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   href={
                     "https://wa.me/?text=" +
                     encodeURIComponent(text + " " + url)
                   }
                 >
-                  WhatsApp
+                  Enviar por WhatsApp
                 </a>
               </>
             )}
@@ -586,6 +636,7 @@ function App() {
     </>
   );
 }
+const Room = lazy(() => import("./Room"));
 createRoot(document.getElementById("root")!).render(
   path === "/estilos" ? <Intro example /> : <App />,
 );

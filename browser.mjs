@@ -39,6 +39,7 @@ try {
     const file = await page.screenshot({ type: "jpeg" });
     await click("Crear mi árbol");
     await page.getByText("Mis regalos (0)").waitFor();
+    await click("Ver en 2D");
     assert.equal(await page.locator('[data-gift],[data-part^="g"]').count(), 0);
     assert.equal(await page.getByText("Regalos decorativos").count(), 0);
     await page.waitForTimeout(500);
@@ -82,6 +83,7 @@ try {
     page = await ctx.newPage();
     page.setDefaultTimeout(6500);
     await start();
+    await click("Ver en 2D");
     await page.locator("[data-part=rug] image").waitFor();
     assert(
       await page.evaluate(
